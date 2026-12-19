@@ -1,0 +1,289 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isFiniteNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isFiniteNumber(val) {
+      return val is int || val is float;
+    }
+
+    function isValidExpenseItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'name', 'basis', 'rate'])
+        && item.keys().hasOnly(['id', 'name', 'basis', 'rate'])
+        && isValidString(item.id, 1, 64)
+        && isValidString(item.name, 0, 100)
+        && item.basis in ['Lump Sum', 'Per Pcs', 'Per Kg', 'Per Ton']
+        && isFiniteNonNegNumber(item.rate);
+    }
+
+    function isValidExpenseList(list) {
+      return list is list
+        && list.size() <= 30
+        && (list.size() == 0 || isValidExpenseItem(list[0]));
+    }
+
+    function isValidPartner(p) {
+      return p is map
+        && p.keys().hasAll(['enabled', 'name', 'scheme', 'percentage', 'unitAmount', 'lumpSumAmount'])
+        && p.keys().hasOnly(['enabled', 'name', 'scheme', 'percentage', 'unitAmount', 'lumpSumAmount'])
+        && p.enabled is bool
+        && isValidString(p.name, 0, 120)
+        && p.scheme in ['Persentase', 'Per Unit', 'Lump Sum']
+        && isFiniteNonNegNumber(p.percentage)
+        && p.percentage <= 100
+        && isFiniteNonNegNumber(p.unitAmount)
+        && isFiniteNonNegNumber(p.lumpSumAmount);
+    }
+
+    function isValidSummary(s) {
+      return s is map
+        && s.keys().hasAll([
+          'totalBuy',
+          'effectiveSellQty',
+          'totalSell',
+          'totalExpenses',
+          'grossMargin',
+          'netMarginTotal',
+          'marginPerUnit',
+          'partnerShare',
+          'yourNetMargin'
+        ])
+        && s.keys().hasOnly([
+          'totalBuy',
+          'effectiveSellQty',
+          'totalSell',
+          'totalExpenses',
+          'grossMargin',
+          'netMarginTotal',
+          'marginPerUnit',
+          'partnerShare',
+          'yourNetMargin'
+        ])
+        && isFiniteNonNegNumber(s.totalBuy)
+        && isFiniteNonNegNumber(s.effectiveSellQty)
+        && isFiniteNonNegNumber(s.totalSell)
+        && isFiniteNonNegNumber(s.totalExpenses)
+        && isFiniteNumber(s.grossMargin)
+        && isFiniteNumber(s.netMarginTotal)
+        && isFiniteNumber(s.marginPerUnit)
+        && isFiniteNonNegNumber(s.partnerShare)
+        && isFiniteNumber(s.yourNetMargin);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'source',
+          'coordinates',
+          'status',
+          'primaryUnit',
+          'quantity',
+          'buyPricePerUnit',
+          'sellPricePerUnit',
+          'conversionEnabled',
+          'avgWeightKgPerPcs',
+          'shrinkagePercent',
+          'expenses',
+          'partner',
+          'summary',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'source',
+          'coordinates',
+          'status',
+          'primaryUnit',
+          'quantity',
+          'buyPricePerUnit',
+          'sellPricePerUnit',
+          'conversionEnabled',
+          'avgWeightKgPerPcs',
+          'shrinkagePercent',
+          'expenses',
+          'partner',
+          'summary',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.name, 1, 160)
+        && isValidString(data.source, 0, 160)
+        && isValidString(data.coordinates, 0, 64)
+        && data.status in ['Survei', 'Negosiasi', 'Transaksi Aktif', 'Selesai', 'Batal']
+        && data.primaryUnit in ['Pcs', 'Kg', 'Ton']
+        && isFiniteNonNegNumber(data.quantity)
+        && isFiniteNonNegNumber(data.buyPricePerUnit)
+        && isFiniteNonNegNumber(data.sellPricePerUnit)
+        && data.conversionEnabled is bool
+        && isFiniteNonNegNumber(data.avgWeightKgPerPcs)
+        && isFiniteNonNegNumber(data.shrinkagePercent)
+        && data.shrinkagePercent <= 100
+        && isValidExpenseList(data.expenses)
+        && isValidPartner(data.partner)
+        && isValidSummary(data.summary)
+        && isValidString(data.notes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseTemplate(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'commodityType',
+          'items',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'commodityType',
+          'items',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.name, 1, 100)
+        && isValidString(data.commodityType, 0, 60)
+        && isValidExpenseList(data.items)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isEditableTransactionState(status) {
+      return status in ['Survei', 'Negosiasi', 'Transaksi Aktif'];
+    }
+
+    // --- /transactions/{transactionId} ---
+    match /transactions/{transactionId} {
+      allow get: if isVerifiedUser()
+        && isValidId(transactionId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(transactionId)
+        && isValidTransaction(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(transactionId)
+        && isValidTransaction(incoming())
+        && isOwner(existing().ownerId)
+        && isEditableTransactionState(existing().status)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'source',
+          'coordinates',
+          'status',
+          'primaryUnit',
+          'quantity',
+          'buyPricePerUnit',
+          'sellPricePerUnit',
+          'conversionEnabled',
+          'avgWeightKgPerPcs',
+          'shrinkagePercent',
+          'expenses',
+          'partner',
+          'summary',
+          'notes',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(transactionId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // --- /expenseTemplates/{templateId} ---
+    match /expenseTemplates/{templateId} {
+      allow get: if isVerifiedUser()
+        && isValidId(templateId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidExpenseTemplate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidExpenseTemplate(incoming())
+        && isOwner(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'commodityType',
+          'items',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(templateId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Rekaman transaksi jual beli komoditas lengkap dengan volume, harga, konversi, biaya kustom, bagi hasil partner, dan ringkasan margin.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik transaksi (wajib sama dengan request.auth.uid).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama transaksi komoditas.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "source": {
+          "type": "string",
+          "description": "Nama sumber barang atau supplier.",
+          "maxLength": 160
+        },
+        "coordinates": {
+          "type": "string",
+          "description": "Koordinat lokasi muat (lat, lng).",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "description": "Status transaksi saat ini.",
+          "enum": ["Survei", "Negosiasi", "Transaksi Aktif", "Selesai", "Batal"]
+        },
+        "primaryUnit": {
+          "type": "string",
+          "description": "Satuan utama volume & harga.",
+          "enum": ["Pcs", "Kg", "Ton"]
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Jumlah barang yang dibeli dalam satuan utama."
+        },
+        "buyPricePerUnit": {
+          "type": "number",
+          "description": "Harga beli per satuan utama (Rupiah)."
+        },
+        "sellPricePerUnit": {
+          "type": "number",
+          "description": "Harga jual per satuan utama (Rupiah)."
+        },
+        "conversionEnabled": {
+          "type": "boolean",
+          "description": "Status panel konversi & susut."
+        },
+        "avgWeightKgPerPcs": {
+          "type": "number",
+          "description": "Berat rata-rata per Pcs dalam Kg (opsional, 0 jika tidak diisi)."
+        },
+        "shrinkagePercent": {
+          "type": "number",
+          "description": "Persentase susut / reject barang (0-100)."
+        },
+        "expenses": {
+          "type": "array",
+          "description": "Daftar biaya operasional kustom (maksimal 30 baris)."
+        },
+        "partner": {
+          "type": "object",
+          "description": "Konfigurasi bagi hasil partner."
+        },
+        "summary": {
+          "type": "object",
+          "description": "Ringkasan kalkulasi margin yang tersimpan."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Catatan tambahan transaksi.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (server timestamp)."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "source",
+        "coordinates",
+        "status",
+        "primaryUnit",
+        "quantity",
+        "buyPricePerUnit",
+        "sellPricePerUnit",
+        "conversionEnabled",
+        "avgWeightKgPerPcs",
+        "shrinkagePercent",
+        "expenses",
+        "partner",
+        "summary",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseTemplate": {
+      "title": "ExpenseTemplate",
+      "description": "Template biaya operasional kustom yang dapat dipakai ulang per jenis komoditas.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik template.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama template biaya (mis. Batubata Garut, Ban Bekas).",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "commodityType": {
+          "type": "string",
+          "description": "Kategori komoditas terkait.",
+          "maxLength": 60
+        },
+        "items": {
+          "type": "array",
+          "description": "Daftar baris biaya template (maksimal 30 baris)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan template (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (server timestamp)."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "commodityType",
+        "items",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Koleksi transaksi dagang milik pengguna yang terautentikasi."
+    },
+    "/expenseTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/ExpenseTemplate" },
+      "description": "Koleksi template biaya operasional kustom milik pengguna."
+    }
+  }
+}

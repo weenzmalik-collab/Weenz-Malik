@@ -1,0 +1,6 @@
+{
+  "name": "Transaksi Dagang",
+  "description": "Aplikasi manajemen jual beli komoditas, biaya operasional, bagi hasil partner, dan margin bersih untuk Android & PWA.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
